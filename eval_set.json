@@ -1,0 +1,352 @@
+[
+  {
+    "id": 1,
+    "question": "How many customers do we have in total?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM customers"
+  },
+  {
+    "id": 2,
+    "question": "How many new customers signed up last month?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM customers WHERE signup_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND signup_date < date_trunc('month', CURRENT_DATE)"
+  },
+  {
+    "id": 3,
+    "question": "How many orders were placed last month, including cancelled and returned ones?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)"
+  },
+  {
+    "id": 4,
+    "question": "What was our total revenue last month?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)"
+  },
+  {
+    "id": 5,
+    "question": "What is our revenue so far this month?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE)"
+  },
+  {
+    "id": 6,
+    "question": "How many orders were cancelled in the last 30 days?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM orders WHERE status = 'cancelled' AND order_date >= CURRENT_DATE - 30"
+  },
+  {
+    "id": 7,
+    "question": "What is the average order value of delivered orders?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT AVG(total_amount) FROM orders WHERE status = 'delivered'"
+  },
+  {
+    "id": 8,
+    "question": "How many orders have been returned in total?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM orders WHERE status = 'returned'"
+  },
+  {
+    "id": 9,
+    "question": "Which payment method has been used the most times?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT method FROM payments GROUP BY method ORDER BY COUNT(*) DESC LIMIT 1"
+  },
+  {
+    "id": 10,
+    "question": "How much money in total has been collected through UPI?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT SUM(amount) FROM payments WHERE method = 'upi'"
+  },
+  {
+    "id": 11,
+    "question": "How many card payments were made last month?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM payments WHERE method = 'card' AND paid_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND paid_at < date_trunc('month', CURRENT_DATE)"
+  },
+  {
+    "id": 12,
+    "question": "How many different customers placed at least one order last month?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(DISTINCT customer_id) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)"
+  },
+  {
+    "id": 13,
+    "question": "How many distinct cities do our customers come from?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(DISTINCT city) FROM customers"
+  },
+  {
+    "id": 14,
+    "question": "How many customers have never placed an order?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL"
+  },
+  {
+    "id": 15,
+    "question": "What is the largest single order amount ever?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT MAX(total_amount) FROM orders"
+  },
+  {
+    "id": 16,
+    "question": "Which customer id placed the single largest order ever?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT customer_id FROM orders ORDER BY total_amount DESC LIMIT 1"
+  },
+  {
+    "id": 17,
+    "question": "How many orders has customer id 10 placed?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM orders WHERE customer_id = 10"
+  },
+  {
+    "id": 18,
+    "question": "How much revenue has customer id 25 generated from delivered orders?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE customer_id = 25 AND status = 'delivered'"
+  },
+  {
+    "id": 19,
+    "question": "Show the revenue for each of the last 6 full calendar months, with the month start date.",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT date_trunc('month', order_date)::date AS month, SUM(total_amount) AS revenue FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '6 months' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY 1 ORDER BY 1"
+  },
+  {
+    "id": 20,
+    "question": "How many orders were placed on Saturdays or Sundays in the last 90 days?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM orders WHERE EXTRACT(ISODOW FROM order_date) IN (6, 7) AND order_date >= CURRENT_DATE - 90"
+  },
+  {
+    "id": 21,
+    "question": "What percentage of last month's orders were cancelled?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT 100.0 * COUNT(*) FILTER (WHERE status = 'cancelled') / COUNT(*) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)"
+  },
+  {
+    "id": 22,
+    "question": "How many cancelled orders have a payment record?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.status = 'cancelled'"
+  },
+  {
+    "id": 23,
+    "question": "How many orders are there in each status?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT status, COUNT(*) FROM orders GROUP BY status"
+  },
+  {
+    "id": 24,
+    "question": "What is the total delivered revenue for each payment method?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT p.method, SUM(o.total_amount) FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.status = 'delivered' GROUP BY p.method"
+  },
+  {
+    "id": 25,
+    "question": "How many customers have placed more than 20 orders in total?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM (SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) > 20) t"
+  },
+  {
+    "id": 26,
+    "question": "List the customer ids of everyone whose delivered revenue across all time is above 100000 INR.",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id HAVING SUM(total_amount) > 100000"
+  },
+  {
+    "id": 27,
+    "question": "What is the highest number of orders placed by any single customer?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM orders GROUP BY customer_id) t"
+  },
+  {
+    "id": 28,
+    "question": "What is the average number of orders per customer?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT (SELECT COUNT(*) FROM orders)::numeric / (SELECT COUNT(*) FROM customers)"
+  },
+  {
+    "id": 29,
+    "question": "How many orders placed last month were paid by cash on delivery?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT COUNT(*) FROM orders o JOIN payments p ON p.order_id = o.id WHERE p.method = 'cod' AND o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND o.order_date < date_trunc('month', CURRENT_DATE)"
+  },
+  {
+    "id": 30,
+    "question": "On average, how many hours after the order date does payment happen?",
+    "ambiguous": false,
+    "simulated_reply": null,
+    "gold_sql": "SELECT AVG(EXTRACT(EPOCH FROM (p.paid_at - o.order_date::timestamp)) / 3600) FROM orders o JOIN payments p ON p.order_id = o.id"
+  },
+  {
+    "id": 31,
+    "question": "Who was our best customer last month?",
+    "ambiguous": true,
+    "simulated_reply": "The single customer with the highest delivered revenue. Give their customer id.",
+    "gold_sql": "SELECT customer_id FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY customer_id ORDER BY SUM(total_amount) DESC LIMIT 1"
+  },
+  {
+    "id": 32,
+    "question": "Who were our best customers last month?",
+    "ambiguous": true,
+    "simulated_reply": "Everyone who placed at least 3 orders last month (any status). Give their customer ids.",
+    "gold_sql": "SELECT customer_id FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY customer_id HAVING COUNT(*) >= 3"
+  },
+  {
+    "id": 33,
+    "question": "What are our top cities?",
+    "ambiguous": true,
+    "simulated_reply": "Top 5 cities by delivered revenue across all time. Just the city names.",
+    "gold_sql": "SELECT c.city FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.status = 'delivered' GROUP BY c.city ORDER BY SUM(o.total_amount) DESC LIMIT 5"
+  },
+  {
+    "id": 34,
+    "question": "What are our top cities?",
+    "ambiguous": true,
+    "simulated_reply": "Cities that have at least 4 customers. Just the city names.",
+    "gold_sql": "SELECT city FROM customers GROUP BY city HAVING COUNT(*) >= 4"
+  },
+  {
+    "id": 35,
+    "question": "How many active customers do we have?",
+    "ambiguous": true,
+    "simulated_reply": "Customers who placed at least one order of any status in the last 30 days.",
+    "gold_sql": "SELECT COUNT(DISTINCT customer_id) FROM orders WHERE order_date >= CURRENT_DATE - 30"
+  },
+  {
+    "id": 36,
+    "question": "How many active customers do we have?",
+    "ambiguous": true,
+    "simulated_reply": "Customers with at least one delivered order in the last 90 days.",
+    "gold_sql": "SELECT COUNT(DISTINCT customer_id) FROM orders WHERE status = 'delivered' AND order_date >= CURRENT_DATE - 90"
+  },
+  {
+    "id": 37,
+    "question": "Show me recent big orders.",
+    "ambiguous": true,
+    "simulated_reply": "Orders above 20000 INR placed in the last 30 days, any status. Just the order ids.",
+    "gold_sql": "SELECT id FROM orders WHERE total_amount > 20000 AND order_date >= CURRENT_DATE - 30"
+  },
+  {
+    "id": 38,
+    "question": "How are sales doing?",
+    "ambiguous": true,
+    "simulated_reply": "Compare delivered revenue last month with the month before it. Return both numbers in one row.",
+    "gold_sql": "SELECT (SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)) AS last_month, (SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '2 months' AND order_date < date_trunc('month', CURRENT_DATE) - INTERVAL '1 month') AS month_before"
+  },
+  {
+    "id": 39,
+    "question": "Which of our customers are loyal?",
+    "ambiguous": true,
+    "simulated_reply": "Customers who ordered (any status) in at least 6 different calendar months within the last 12 months. Give their customer ids.",
+    "gold_sql": "SELECT customer_id FROM orders WHERE order_date >= CURRENT_DATE - INTERVAL '12 months' GROUP BY customer_id HAVING COUNT(DISTINCT date_trunc('month', order_date)) >= 6"
+  },
+  {
+    "id": 40,
+    "question": "Who are our most valuable customers?",
+    "ambiguous": true,
+    "simulated_reply": "Top 10 customers by delivered revenue across all time. Give their customer ids.",
+    "gold_sql": "SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id ORDER BY SUM(total_amount) DESC LIMIT 10"
+  },
+  {
+    "id": 41,
+    "question": "What's our average order size?",
+    "ambiguous": true,
+    "simulated_reply": "Average amount of delivered orders placed last month.",
+    "gold_sql": "SELECT AVG(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)"
+  },
+  {
+    "id": 42,
+    "question": "What's our average order size?",
+    "ambiguous": true,
+    "simulated_reply": "Average amount across all orders ever, including cancelled and returned ones.",
+    "gold_sql": "SELECT AVG(total_amount) FROM orders"
+  },
+  {
+    "id": 43,
+    "question": "Which payment method performs best?",
+    "ambiguous": true,
+    "simulated_reply": "The method that has collected the highest total amount.",
+    "gold_sql": "SELECT method FROM payments GROUP BY method ORDER BY SUM(amount) DESC LIMIT 1"
+  },
+  {
+    "id": 44,
+    "question": "Which payment method performs best?",
+    "ambiguous": true,
+    "simulated_reply": "The method whose paid orders have the lowest share of returns.",
+    "gold_sql": "SELECT p.method FROM payments p JOIN orders o ON o.id = p.order_id GROUP BY p.method ORDER BY AVG(CASE WHEN o.status = 'returned' THEN 1.0 ELSE 0.0 END) ASC LIMIT 1"
+  },
+  {
+    "id": 45,
+    "question": "How many customers did we lose?",
+    "ambiguous": true,
+    "simulated_reply": "Customers who ordered in the 3 calendar months before last month but placed no orders last month. Just the count.",
+    "gold_sql": "SELECT COUNT(*) FROM (SELECT DISTINCT customer_id FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '4 months' AND order_date < date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' EXCEPT SELECT DISTINCT customer_id FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)) t"
+  },
+  {
+    "id": 46,
+    "question": "What was our worst month?",
+    "ambiguous": true,
+    "simulated_reply": "The month with the lowest delivered revenue among the last 11 full calendar months. Return the month start date.",
+    "gold_sql": "SELECT date_trunc('month', order_date)::date AS month FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '11 months' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY 1 ORDER BY SUM(total_amount) ASC LIMIT 1"
+  },
+  {
+    "id": 47,
+    "question": "How many new customers did we get recently?",
+    "ambiguous": true,
+    "simulated_reply": "Customers who signed up in the last 30 days.",
+    "gold_sql": "SELECT COUNT(*) FROM customers WHERE signup_date >= CURRENT_DATE - 30"
+  },
+  {
+    "id": 48,
+    "question": "Which customers spend the most?",
+    "ambiguous": true,
+    "simulated_reply": "Top 5 by average delivered order value, only counting customers with at least 3 delivered orders. Give their customer ids.",
+    "gold_sql": "SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id HAVING COUNT(*) >= 3 ORDER BY AVG(total_amount) DESC LIMIT 5"
+  },
+  {
+    "id": 49,
+    "question": "How much did we make last quarter?",
+    "ambiguous": true,
+    "simulated_reply": "Delivered revenue in the previous calendar quarter.",
+    "gold_sql": "SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('quarter', CURRENT_DATE) - INTERVAL '3 months' AND order_date < date_trunc('quarter', CURRENT_DATE)"
+  },
+  {
+    "id": 50,
+    "question": "How many big spenders do we have?",
+    "ambiguous": true,
+    "simulated_reply": "Customers whose delivered revenue across all time is above 50000 INR.",
+    "gold_sql": "SELECT COUNT(*) FROM (SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id HAVING SUM(total_amount) > 50000) t"
+  }
+]

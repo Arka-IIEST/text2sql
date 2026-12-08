@@ -1,0 +1,620 @@
+mode,id,question,ambiguous,asked,correct,sql,gold_sql,error
+baseline,1,How many customers do we have in total?,False,False,True,SELECT COUNT(*) AS total_customers FROM customers;,SELECT COUNT(*) FROM customers,
+baseline,2,How many new customers signed up last month?,False,False,True,"SELECT COUNT(*) AS new_customers_last_month FROM customers WHERE signup_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND signup_date < date_trunc('month', CURRENT_DATE);","SELECT COUNT(*) FROM customers WHERE signup_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND signup_date < date_trunc('month', CURRENT_DATE)",
+baseline,3,"How many orders were placed last month, including cancelled and returned ones?",False,False,True,"WITH params AS (
+  SELECT date_trunc('month', CURRENT_DATE)::date AS month_start,
+         (date_trunc('month', CURRENT_DATE) - INTERVAL '1 month')::date AS last_month_start
+)
+SELECT COUNT(*) AS order_count
+FROM orders, params
+WHERE order_date >= params.last_month_start
+  AND order_date < params.month_start;","SELECT COUNT(*) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+baseline,4,What was our total revenue last month?,False,False,True,"SELECT SUM(total_amount) AS total_revenue_last_month
+FROM orders
+WHERE status = 'delivered'
+  AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+  AND order_date < date_trunc('month', CURRENT_DATE);","SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+baseline,5,What is our revenue so far this month?,False,False,True,"SELECT COALESCE(SUM(total_amount), 0) AS revenue
+FROM orders
+WHERE status = 'delivered'
+  AND order_date >= date_trunc('month', CURRENT_DATE)
+  AND order_date <= CURRENT_DATE;","SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE)",
+baseline,6,How many orders were cancelled in the last 30 days?,False,False,True,SELECT COUNT(*) AS cancelled_orders FROM orders WHERE status = 'cancelled' AND order_date >= CURRENT_DATE - INTERVAL '30 days' AND order_date <= CURRENT_DATE;,SELECT COUNT(*) FROM orders WHERE status = 'cancelled' AND order_date >= CURRENT_DATE - 30,
+baseline,7,What is the average order value of delivered orders?,False,False,True,SELECT AVG(total_amount) AS average_order_value FROM orders WHERE status = 'delivered';,SELECT AVG(total_amount) FROM orders WHERE status = 'delivered',
+baseline,8,How many orders have been returned in total?,False,False,True,SELECT COUNT(*) AS returned_orders FROM orders WHERE status = 'returned';,SELECT COUNT(*) FROM orders WHERE status = 'returned',
+baseline,9,Which payment method has been used the most times?,False,False,True,"SELECT method AS payment_method,
+       COUNT(*) AS payment_count
+FROM payments
+GROUP BY method
+ORDER BY payment_count DESC
+LIMIT 1;",SELECT method FROM payments GROUP BY method ORDER BY COUNT(*) DESC LIMIT 1,
+baseline,10,How much money in total has been collected through UPI?,False,False,True,"SELECT SUM(p.amount) AS total_upi_amount
+FROM payments p
+WHERE p.method = 'upi';",SELECT SUM(amount) FROM payments WHERE method = 'upi',
+baseline,11,How many card payments were made last month?,False,False,True,"SELECT COUNT(*) AS card_payments_last_month FROM payments WHERE method = 'card' AND paid_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND paid_at < date_trunc('month', CURRENT_DATE);","SELECT COUNT(*) FROM payments WHERE method = 'card' AND paid_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND paid_at < date_trunc('month', CURRENT_DATE)",
+baseline,12,How many different customers placed at least one order last month?,False,False,True,"WITH last_month_orders AS (
+    SELECT DISTINCT customer_id
+    FROM orders
+    WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+      AND order_date < date_trunc('month', CURRENT_DATE)
+)
+SELECT COUNT(*) AS distinct_customers_last_month
+FROM last_month_orders;","SELECT COUNT(DISTINCT customer_id) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+baseline,13,How many distinct cities do our customers come from?,False,False,True,SELECT COUNT(DISTINCT city) AS distinct_city_count FROM customers;,SELECT COUNT(DISTINCT city) FROM customers,
+baseline,14,How many customers have never placed an order?,False,False,True,"SELECT COUNT(*) AS never_ordered_customers
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.id IS NULL;",SELECT COUNT(*) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL,
+baseline,15,What is the largest single order amount ever?,False,False,True,SELECT MAX(total_amount) AS max_order_amount FROM orders;,SELECT MAX(total_amount) FROM orders,
+baseline,16,Which customer id placed the single largest order ever?,False,False,True,"SELECT o.customer_id AS customer_id
+FROM orders o
+ORDER BY o.total_amount DESC
+LIMIT 1;",SELECT customer_id FROM orders ORDER BY total_amount DESC LIMIT 1,
+baseline,17,How many orders has customer id 10 placed?,False,False,True,SELECT COUNT(*) AS order_count FROM orders WHERE customer_id = 10;,SELECT COUNT(*) FROM orders WHERE customer_id = 10,
+baseline,18,How much revenue has customer id 25 generated from delivered orders?,False,False,True,SELECT SUM(total_amount) AS revenue FROM orders WHERE customer_id = 25 AND status = 'delivered';,"SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE customer_id = 25 AND status = 'delivered'",
+baseline,19,"Show the revenue for each of the last 6 full calendar months, with the month start date.",False,False,True,"WITH months AS (
+  SELECT generate_series(
+    date_trunc('month', CURRENT_DATE) - interval '6 month',
+    date_trunc('month', CURRENT_DATE) - interval '1 month',
+    interval '1 month'
+  )::date AS month_start
+)
+SELECT m.month_start,
+       COALESCE(SUM(o.total_amount), 0) AS revenue
+FROM months m
+LEFT JOIN orders o
+  ON o.status = 'delivered'
+  AND o.order_date >= m.month_start
+  AND o.order_date < (m.month_start + interval '1 month')
+GROUP BY m.month_start
+ORDER BY m.month_start;","SELECT date_trunc('month', order_date)::date AS month, SUM(total_amount) AS revenue FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '6 months' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY 1 ORDER BY 1",
+baseline,20,How many orders were placed on Saturdays or Sundays in the last 90 days?,False,False,True,"SELECT COUNT(*) AS weekend_order_count
+FROM orders
+WHERE order_date >= CURRENT_DATE - INTERVAL '90 days'
+  AND order_date <= CURRENT_DATE
+  AND EXTRACT(DOW FROM order_date) IN (0, 6);","SELECT COUNT(*) FROM orders WHERE EXTRACT(ISODOW FROM order_date) IN (6, 7) AND order_date >= CURRENT_DATE - 90",
+baseline,21,What percentage of last month's orders were cancelled?,False,False,True,"WITH last_month_orders AS (SELECT * FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)) SELECT CASE WHEN COUNT(*) = 0 THEN 0 ELSE ROUND(100.0 * SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END)::numeric / COUNT(*), 2) END AS cancelled_percentage FROM last_month_orders;","SELECT 100.0 * COUNT(*) FILTER (WHERE status = 'cancelled') / COUNT(*) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+baseline,22,How many cancelled orders have a payment record?,False,False,True,"SELECT COUNT(DISTINCT o.id) AS cancelled_orders_with_payment
+FROM orders o
+JOIN payments p ON p.order_id = o.id
+WHERE o.status = 'cancelled';",SELECT COUNT(*) FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.status = 'cancelled',
+baseline,23,How many orders are there in each status?,False,False,True,"SELECT status AS order_status, COUNT(*) AS order_count FROM orders GROUP BY status;","SELECT status, COUNT(*) FROM orders GROUP BY status",
+baseline,24,What is the total delivered revenue for each payment method?,False,False,True,"WITH delivered_orders AS (SELECT o.id, o.total_amount, p.method FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.status = 'delivered') SELECT method AS payment_method, SUM(total_amount) AS total_delivered_revenue FROM delivered_orders GROUP BY method ORDER BY method;","SELECT p.method, SUM(o.total_amount) FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.status = 'delivered' GROUP BY p.method",
+baseline,25,How many customers have placed more than 20 orders in total?,False,False,True,SELECT COUNT(*) AS customer_count FROM (SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) > 20) AS sub;,SELECT COUNT(*) FROM (SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) > 20) t,
+baseline,26,List the customer ids of everyone whose delivered revenue across all time is above 100000 INR.,False,False,True,"WITH revenue_per_customer AS (SELECT o.customer_id, SUM(o.total_amount) AS total_revenue FROM orders o WHERE o.status = 'delivered' GROUP BY o.customer_id) SELECT r.customer_id FROM revenue_per_customer r WHERE r.total_revenue > 100000;",SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id HAVING SUM(total_amount) > 100000,
+baseline,27,What is the highest number of orders placed by any single customer?,False,False,True,"SELECT MAX(order_count) AS max_orders FROM (SELECT customer_id, COUNT(*) AS order_count FROM orders GROUP BY customer_id) AS sub;",SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM orders GROUP BY customer_id) t,
+baseline,28,What is the average number of orders per customer?,False,False,True,"WITH order_counts AS (
+  SELECT c.id AS customer_id,
+         COUNT(o.id) AS order_cnt
+  FROM customers c
+  LEFT JOIN orders o ON o.customer_id = c.id
+  GROUP BY c.id
+)
+SELECT AVG(order_cnt)::numeric AS avg_orders_per_customer
+FROM order_counts;",SELECT (SELECT COUNT(*) FROM orders)::numeric / (SELECT COUNT(*) FROM customers),
+baseline,29,How many orders placed last month were paid by cash on delivery?,False,False,True,"WITH last_month_orders AS (
+    SELECT o.id
+    FROM orders o
+    WHERE o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+      AND o.order_date < date_trunc('month', CURRENT_DATE)
+)
+SELECT COUNT(DISTINCT lo.id) AS cod_order_count
+FROM last_month_orders lo
+JOIN payments p ON p.order_id = lo.id
+WHERE p.method = 'cod';","SELECT COUNT(*) FROM orders o JOIN payments p ON p.order_id = o.id WHERE p.method = 'cod' AND o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND o.order_date < date_trunc('month', CURRENT_DATE)",
+baseline,30,"On average, how many hours after the order date does payment happen?",False,False,True,SELECT AVG(EXTRACT(EPOCH FROM (p.paid_at - o.order_date::timestamp)) / 3600) AS avg_hours FROM orders o JOIN payments p ON p.order_id = o.id;,SELECT AVG(EXTRACT(EPOCH FROM (p.paid_at - o.order_date::timestamp)) / 3600) FROM orders o JOIN payments p ON p.order_id = o.id,
+baseline,31,Who was our best customer last month?,True,False,True,"WITH last_month_orders AS (
+  SELECT o.customer_id, o.total_amount
+  FROM orders o
+  WHERE o.status = 'delivered'
+    AND o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+    AND o.order_date < date_trunc('month', CURRENT_DATE)
+), revenue_per_customer AS (
+  SELECT customer_id, SUM(total_amount) AS total_revenue
+  FROM last_month_orders
+  GROUP BY customer_id
+)
+SELECT c.id AS customer_id,
+       c.name AS customer_name,
+       c.email,
+       c.city,
+       r.total_revenue
+FROM revenue_per_customer r
+JOIN customers c ON c.id = r.customer_id
+ORDER BY r.total_revenue DESC
+LIMIT 1;","SELECT customer_id FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY customer_id ORDER BY SUM(total_amount) DESC LIMIT 1",
+baseline,32,Who were our best customers last month?,True,False,False,"WITH last_month AS (
+  SELECT date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AS start_date,
+         date_trunc('month', CURRENT_DATE) AS end_date
+)
+SELECT c.id AS customer_id,
+       c.name,
+       c.email,
+       c.city,
+       SUM(o.total_amount) AS revenue_last_month
+FROM orders o
+JOIN customers c ON o.customer_id = c.id
+JOIN last_month lm ON o.order_date >= lm.start_date
+                 AND o.order_date < lm.end_date
+WHERE o.status = 'delivered'
+GROUP BY c.id, c.name, c.email, c.city
+HAVING SUM(o.total_amount) > 0
+ORDER BY revenue_last_month DESC;","SELECT customer_id FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY customer_id HAVING COUNT(*) >= 3",
+baseline,33,What are our top cities?,True,False,False,"SELECT c.city AS city,
+       SUM(o.total_amount) AS revenue
+FROM orders o
+JOIN customers c ON o.customer_id = c.id
+WHERE o.status = 'delivered'
+GROUP BY c.city
+ORDER BY revenue DESC;",SELECT c.city FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.status = 'delivered' GROUP BY c.city ORDER BY SUM(o.total_amount) DESC LIMIT 5,
+baseline,34,What are our top cities?,True,False,False,"WITH city_revenue AS (
+  SELECT c.city,
+         SUM(o.total_amount) AS revenue
+  FROM orders o
+  JOIN customers c ON o.customer_id = c.id
+  WHERE o.status = 'delivered'
+  GROUP BY c.city
+)
+SELECT city,
+       revenue
+FROM city_revenue
+ORDER BY revenue DESC
+LIMIT 10;",SELECT city FROM customers GROUP BY city HAVING COUNT(*) >= 4,
+baseline,35,How many active customers do we have?,True,False,False,"SELECT COUNT(DISTINCT o.customer_id) AS active_customers
+FROM orders o
+WHERE o.status = 'delivered';",SELECT COUNT(DISTINCT customer_id) FROM orders WHERE order_date >= CURRENT_DATE - 30,
+baseline,36,How many active customers do we have?,True,False,False,"SELECT COUNT(DISTINCT o.customer_id) AS active_customers
+FROM orders o
+WHERE o.status = 'delivered';",SELECT COUNT(DISTINCT customer_id) FROM orders WHERE status = 'delivered' AND order_date >= CURRENT_DATE - 90,
+baseline,37,Show me recent big orders.,True,False,False,"WITH recent_orders AS (
+    SELECT o.id AS order_id,
+           o.customer_id AS customer_id,
+           o.order_date AS order_date,
+           o.status AS status,
+           o.total_amount AS total_amount
+    FROM orders o
+    WHERE o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+      AND o.order_date < date_trunc('month', CURRENT_DATE)
+)
+SELECT order_id,
+       customer_id,
+       order_date,
+       status,
+       total_amount
+FROM recent_orders
+WHERE total_amount > 10000
+ORDER BY total_amount DESC;",SELECT id FROM orders WHERE total_amount > 20000 AND order_date >= CURRENT_DATE - 30,
+baseline,38,How are sales doing?,True,False,False,"WITH all_sales AS (
+    SELECT SUM(total_amount) AS total_sales_all
+    FROM orders
+    WHERE status = 'delivered'
+),
+last_month_sales AS (
+    SELECT SUM(total_amount) AS total_sales_last_month
+    FROM orders
+    WHERE status = 'delivered'
+      AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+      AND order_date < date_trunc('month', CURRENT_DATE)
+),
+this_month_sales AS (
+    SELECT SUM(total_amount) AS total_sales_this_month
+    FROM orders
+    WHERE status = 'delivered'
+      AND order_date >= date_trunc('month', CURRENT_DATE)
+      AND order_date < CURRENT_DATE + INTERVAL '1 day'
+)
+SELECT 
+    COALESCE(all_sales.total_sales_all, 0) AS total_sales_all,
+    COALESCE(last_month_sales.total_sales_last_month, 0) AS total_sales_last_month,
+    COALESCE(this_month_sales.total_sales_this_month, 0) AS total_sales_this_month
+FROM all_sales, last_month_sales, this_month_sales;","SELECT (SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)) AS last_month, (SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '2 months' AND order_date < date_trunc('month', CURRENT_DATE) - INTERVAL '1 month') AS month_before",
+baseline,39,Which of our customers are loyal?,True,False,False,"WITH recent_delivered AS (
+    SELECT o.customer_id,
+           COUNT(*) AS delivered_orders,
+           SUM(o.total_amount) AS total_spent
+    FROM orders o
+    WHERE o.status = 'delivered'
+      AND o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '5 months'
+      AND o.order_date <= CURRENT_DATE
+    GROUP BY o.customer_id
+)
+SELECT c.id AS customer_id,
+       c.name AS customer_name,
+       c.email AS customer_email,
+       rd.delivered_orders,
+       rd.total_spent
+FROM recent_delivered rd
+JOIN customers c ON c.id = rd.customer_id
+WHERE rd.delivered_orders >= 3
+ORDER BY rd.total_spent DESC;","SELECT customer_id FROM orders WHERE order_date >= CURRENT_DATE - INTERVAL '12 months' GROUP BY customer_id HAVING COUNT(DISTINCT date_trunc('month', order_date)) >= 6",
+baseline,40,Who are our most valuable customers?,True,False,False,"WITH customer_revenue AS (
+    SELECT o.customer_id,
+           SUM(o.total_amount) AS total_revenue
+    FROM orders o
+    WHERE o.status = 'delivered'
+    GROUP BY o.customer_id
+)
+SELECT c.id AS customer_id,
+       c.name AS customer_name,
+       c.email AS customer_email,
+       cr.total_revenue
+FROM customer_revenue cr
+JOIN customers c ON c.id = cr.customer_id
+ORDER BY cr.total_revenue DESC;",SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id ORDER BY SUM(total_amount) DESC LIMIT 10,
+baseline,41,What's our average order size?,True,False,False,SELECT AVG(total_amount) AS average_order_size FROM orders WHERE status = 'delivered';,"SELECT AVG(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+baseline,42,What's our average order size?,True,False,False,SELECT AVG(total_amount) AS avg_order_size FROM orders WHERE status = 'delivered';,SELECT AVG(total_amount) FROM orders,
+baseline,43,Which payment method performs best?,True,False,False,"WITH delivered_orders AS (
+    SELECT o.id AS order_id,
+           o.total_amount,
+           p.method
+    FROM orders o
+    JOIN payments p ON p.order_id = o.id
+    WHERE o.status = 'delivered'
+)
+SELECT method AS payment_method,
+       SUM(total_amount) AS total_revenue,
+       COUNT(DISTINCT order_id) AS order_count,
+       AVG(total_amount) AS avg_order_value
+FROM delivered_orders
+GROUP BY method
+ORDER BY total_revenue DESC;",SELECT method FROM payments GROUP BY method ORDER BY SUM(amount) DESC LIMIT 1,
+baseline,44,Which payment method performs best?,True,False,True,"WITH delivered_orders AS (
+    SELECT o.id AS order_id,
+           o.total_amount,
+           p.method
+    FROM orders o
+    JOIN payments p ON p.order_id = o.id
+    WHERE o.status = 'delivered'
+)
+SELECT method AS payment_method,
+       COUNT(DISTINCT order_id) AS orders_count,
+       SUM(total_amount) AS total_revenue
+FROM delivered_orders
+GROUP BY method
+ORDER BY total_revenue DESC
+LIMIT 1;",SELECT p.method FROM payments p JOIN orders o ON o.id = p.order_id GROUP BY p.method ORDER BY AVG(CASE WHEN o.status = 'returned' THEN 1.0 ELSE 0.0 END) ASC LIMIT 1,
+baseline,45,How many customers did we lose?,True,False,False,"WITH last_month_customers AS (
+  SELECT DISTINCT o.customer_id
+  FROM orders o
+  WHERE o.status = 'delivered'
+    AND o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+    AND o.order_date < date_trunc('month', CURRENT_DATE)
+),
+this_month_customers AS (
+  SELECT DISTINCT o.customer_id
+  FROM orders o
+  WHERE o.status = 'delivered'
+    AND o.order_date >= date_trunc('month', CURRENT_DATE)
+    AND o.order_date <= CURRENT_DATE
+)
+SELECT COUNT(*) AS lost_customers
+FROM last_month_customers l
+LEFT JOIN this_month_customers t ON l.customer_id = t.customer_id
+WHERE t.customer_id IS NULL;","SELECT COUNT(*) FROM (SELECT DISTINCT customer_id FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '4 months' AND order_date < date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' EXCEPT SELECT DISTINCT customer_id FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)) t",
+baseline,46,What was our worst month?,True,False,False,"WITH monthly_rev AS (
+  SELECT date_trunc('month', order_date)::date AS month,
+         SUM(total_amount) AS revenue
+  FROM orders
+  WHERE status = 'delivered'
+  GROUP BY 1
+)
+SELECT month, revenue
+FROM monthly_rev
+ORDER BY revenue ASC, month ASC
+LIMIT 1;","SELECT date_trunc('month', order_date)::date AS month FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '11 months' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY 1 ORDER BY SUM(total_amount) ASC LIMIT 1",
+baseline,47,How many new customers did we get recently?,True,False,False,"SELECT COUNT(*) AS new_customers_last_month FROM customers WHERE signup_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND signup_date < date_trunc('month', CURRENT_DATE);",SELECT COUNT(*) FROM customers WHERE signup_date >= CURRENT_DATE - 30,
+baseline,48,Which customers spend the most?,True,False,False,"WITH customer_spend AS (
+    SELECT o.customer_id,
+           SUM(o.total_amount) AS total_spent
+    FROM orders o
+    WHERE o.status = 'delivered'
+    GROUP BY o.customer_id
+)
+SELECT c.id AS customer_id,
+       c.name,
+       c.email,
+       cs.total_spent
+FROM customers c
+JOIN customer_spend cs ON cs.customer_id = c.id
+ORDER BY cs.total_spent DESC;",SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id HAVING COUNT(*) >= 3 ORDER BY AVG(total_amount) DESC LIMIT 5,
+baseline,49,How much did we make last quarter?,True,False,True,"WITH last_quarter AS (
+  SELECT date_trunc('quarter', CURRENT_DATE) - INTERVAL '3 months' AS start_date,
+         date_trunc('quarter', CURRENT_DATE) AS end_date
+)
+SELECT COALESCE(SUM(o.total_amount), 0) AS revenue_last_quarter
+FROM orders o
+JOIN last_quarter q ON o.order_date >= q.start_date AND o.order_date < q.end_date
+WHERE o.status = 'delivered';","SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('quarter', CURRENT_DATE) - INTERVAL '3 months' AND order_date < date_trunc('quarter', CURRENT_DATE)",
+baseline,50,How many big spenders do we have?,True,False,False,"WITH customer_spend AS (
+    SELECT o.customer_id, SUM(o.total_amount) AS total_spent
+    FROM orders o
+    WHERE o.status = 'delivered'
+    GROUP BY o.customer_id
+)
+SELECT COUNT(*) AS big_spender_count
+FROM customer_spend
+WHERE total_spent > 10000;",SELECT COUNT(*) FROM (SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id HAVING SUM(total_amount) > 50000) t,
+with_clarification,1,How many customers do we have in total?,False,False,True,SELECT COUNT(*) AS total_customers FROM customers;,SELECT COUNT(*) FROM customers,
+with_clarification,2,How many new customers signed up last month?,False,False,True,"SELECT COUNT(*) AS new_customers_last_month FROM customers WHERE signup_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND signup_date < date_trunc('month', CURRENT_DATE);","SELECT COUNT(*) FROM customers WHERE signup_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND signup_date < date_trunc('month', CURRENT_DATE)",
+with_clarification,3,"How many orders were placed last month, including cancelled and returned ones?",False,False,True,"SELECT COUNT(*) AS order_count FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE);","SELECT COUNT(*) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+with_clarification,4,What was our total revenue last month?,False,False,True,"SELECT SUM(total_amount) AS total_revenue_last_month
+FROM orders
+WHERE status = 'delivered'
+  AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+  AND order_date < date_trunc('month', CURRENT_DATE);","SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+with_clarification,5,What is our revenue so far this month?,False,False,True,"SELECT COALESCE(SUM(total_amount), 0) AS revenue
+FROM orders
+WHERE status = 'delivered'
+  AND order_date >= date_trunc('month', CURRENT_DATE)
+  AND order_date <= CURRENT_DATE;","SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE)",
+with_clarification,6,How many orders were cancelled in the last 30 days?,False,False,True,SELECT COUNT(*) AS cancelled_orders FROM orders WHERE status = 'cancelled' AND order_date >= CURRENT_DATE - INTERVAL '30 days' AND order_date <= CURRENT_DATE;,SELECT COUNT(*) FROM orders WHERE status = 'cancelled' AND order_date >= CURRENT_DATE - 30,
+with_clarification,7,What is the average order value of delivered orders?,False,False,True,SELECT AVG(total_amount) AS average_order_value FROM orders WHERE status = 'delivered';,SELECT AVG(total_amount) FROM orders WHERE status = 'delivered',
+with_clarification,8,How many orders have been returned in total?,False,False,True,SELECT COUNT(*) AS returned_orders FROM orders WHERE status = 'returned';,SELECT COUNT(*) FROM orders WHERE status = 'returned',
+with_clarification,9,Which payment method has been used the most times?,False,False,True,"SELECT method AS payment_method,
+       COUNT(*) AS usage_count
+FROM payments
+GROUP BY method
+ORDER BY usage_count DESC
+LIMIT 1;",SELECT method FROM payments GROUP BY method ORDER BY COUNT(*) DESC LIMIT 1,
+with_clarification,10,How much money in total has been collected through UPI?,False,False,True,"SELECT COALESCE(SUM(p.amount), 0) AS total_upi_amount
+FROM payments p
+WHERE p.method = 'upi';",SELECT SUM(amount) FROM payments WHERE method = 'upi',
+with_clarification,11,How many card payments were made last month?,False,False,True,"SELECT COUNT(*) AS card_payments_last_month
+FROM payments
+WHERE method = 'card'
+  AND paid_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+  AND paid_at < date_trunc('month', CURRENT_DATE);","SELECT COUNT(*) FROM payments WHERE method = 'card' AND paid_at >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND paid_at < date_trunc('month', CURRENT_DATE)",
+with_clarification,12,How many different customers placed at least one order last month?,False,False,True,"WITH last_month_orders AS (
+    SELECT DISTINCT customer_id
+    FROM orders
+    WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+      AND order_date < date_trunc('month', CURRENT_DATE)
+)
+SELECT COUNT(*) AS distinct_customers_last_month
+FROM last_month_orders;","SELECT COUNT(DISTINCT customer_id) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+with_clarification,13,How many distinct cities do our customers come from?,False,False,True,SELECT COUNT(DISTINCT city) AS distinct_city_count FROM customers;,SELECT COUNT(DISTINCT city) FROM customers,
+with_clarification,14,How many customers have never placed an order?,False,False,True,"SELECT COUNT(*) AS never_ordered_customers
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.id IS NULL;",SELECT COUNT(*) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL,
+with_clarification,15,What is the largest single order amount ever?,False,False,True,SELECT MAX(total_amount) AS max_order_amount FROM orders;,SELECT MAX(total_amount) FROM orders,
+with_clarification,16,Which customer id placed the single largest order ever?,False,False,True,"SELECT o.customer_id AS customer_id
+FROM orders o
+ORDER BY o.total_amount DESC
+LIMIT 1;",SELECT customer_id FROM orders ORDER BY total_amount DESC LIMIT 1,
+with_clarification,17,How many orders has customer id 10 placed?,False,False,True,SELECT COUNT(*) AS order_count FROM orders WHERE customer_id = 10;,SELECT COUNT(*) FROM orders WHERE customer_id = 10,
+with_clarification,18,How much revenue has customer id 25 generated from delivered orders?,False,False,True,SELECT SUM(o.total_amount) AS revenue FROM orders o WHERE o.customer_id = 25 AND o.status = 'delivered';,"SELECT COALESCE(SUM(total_amount), 0) FROM orders WHERE customer_id = 25 AND status = 'delivered'",
+with_clarification,19,"Show the revenue for each of the last 6 full calendar months, with the month start date.",False,False,True,"WITH months AS (
+  SELECT generate_series(
+    date_trunc('month', CURRENT_DATE) - interval '6 month',
+    date_trunc('month', CURRENT_DATE) - interval '1 month',
+    interval '1 month'
+  )::date AS month_start
+)
+SELECT m.month_start,
+       COALESCE(SUM(o.total_amount), 0) AS revenue
+FROM months m
+LEFT JOIN orders o
+  ON o.status = 'delivered'
+  AND o.order_date >= m.month_start
+  AND o.order_date < (m.month_start + interval '1 month')
+GROUP BY m.month_start
+ORDER BY m.month_start;","SELECT date_trunc('month', order_date)::date AS month, SUM(total_amount) AS revenue FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '6 months' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY 1 ORDER BY 1",
+with_clarification,20,How many orders were placed on Saturdays or Sundays in the last 90 days?,False,False,True,"SELECT COUNT(*) AS weekend_order_count
+FROM orders
+WHERE order_date >= CURRENT_DATE - INTERVAL '90 days'
+  AND order_date <= CURRENT_DATE
+  AND EXTRACT(DOW FROM order_date) IN (0, 6);","SELECT COUNT(*) FROM orders WHERE EXTRACT(ISODOW FROM order_date) IN (6, 7) AND order_date >= CURRENT_DATE - 90",
+with_clarification,21,What percentage of last month's orders were cancelled?,False,False,True,"WITH last_month_orders AS (SELECT * FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)) SELECT CASE WHEN COUNT(*) = 0 THEN 0 ELSE ROUND(100.0 * SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) / COUNT(*), 2) END AS cancelled_percentage FROM last_month_orders;","SELECT 100.0 * COUNT(*) FILTER (WHERE status = 'cancelled') / COUNT(*) FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+with_clarification,22,How many cancelled orders have a payment record?,False,False,True,"SELECT COUNT(DISTINCT o.id) AS cancelled_orders_with_payment
+FROM orders o
+JOIN payments p ON p.order_id = o.id
+WHERE o.status = 'cancelled';",SELECT COUNT(*) FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.status = 'cancelled',
+with_clarification,23,How many orders are there in each status?,False,False,True,"SELECT status AS order_status, COUNT(*) AS order_count FROM orders GROUP BY status;","SELECT status, COUNT(*) FROM orders GROUP BY status",
+with_clarification,24,What is the total delivered revenue for each payment method?,False,False,True,"WITH delivered_orders AS (
+    SELECT o.id AS order_id,
+           o.total_amount,
+           p.method
+    FROM orders o
+    JOIN payments p ON p.order_id = o.id
+    WHERE o.status = 'delivered'
+)
+SELECT method AS payment_method,
+       SUM(total_amount) AS total_delivered_revenue
+FROM delivered_orders
+GROUP BY method
+ORDER BY method;","SELECT p.method, SUM(o.total_amount) FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.status = 'delivered' GROUP BY p.method",
+with_clarification,25,How many customers have placed more than 20 orders in total?,False,False,True,SELECT COUNT(*) AS customer_count FROM (SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) > 20) AS sub;,SELECT COUNT(*) FROM (SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) > 20) t,
+with_clarification,26,List the customer ids of everyone whose delivered revenue across all time is above 100000 INR.,False,False,True,"SELECT c.id AS customer_id
+FROM customers c
+JOIN orders o ON o.customer_id = c.id
+WHERE o.status = 'delivered'
+GROUP BY c.id
+HAVING SUM(o.total_amount) > 100000;",SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id HAVING SUM(total_amount) > 100000,
+with_clarification,27,What is the highest number of orders placed by any single customer?,False,False,True,"SELECT MAX(order_count) AS max_orders FROM (SELECT customer_id, COUNT(*) AS order_count FROM orders GROUP BY customer_id) AS sub;",SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM orders GROUP BY customer_id) t,
+with_clarification,28,What is the average number of orders per customer?,False,False,True,"WITH order_counts AS (SELECT c.id AS customer_id, COUNT(o.id) AS order_cnt FROM customers c LEFT JOIN orders o ON o.customer_id = c.id GROUP BY c.id) SELECT AVG(order_cnt)::numeric AS avg_orders_per_customer FROM order_counts;",SELECT (SELECT COUNT(*) FROM orders)::numeric / (SELECT COUNT(*) FROM customers),
+with_clarification,29,How many orders placed last month were paid by cash on delivery?,False,True,True,"SELECT COUNT(DISTINCT o.id) AS cod_order_count
+FROM orders o
+JOIN payments p ON p.order_id = o.id
+WHERE o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+  AND o.order_date < date_trunc('month', CURRENT_DATE)
+  AND p.method = 'cod';","SELECT COUNT(*) FROM orders o JOIN payments p ON p.order_id = o.id WHERE p.method = 'cod' AND o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND o.order_date < date_trunc('month', CURRENT_DATE)",
+with_clarification,30,"On average, how many hours after the order date does payment happen?",False,False,True,"WITH payment_delays AS (
+    SELECT EXTRACT(EPOCH FROM (p.paid_at - o.order_date::timestamp)) / 3600.0 AS hours_delay
+    FROM orders o
+    JOIN payments p ON p.order_id = o.id
+)
+SELECT ROUND(AVG(hours_delay)::numeric, 2) AS avg_payment_hours
+FROM payment_delays;",SELECT AVG(EXTRACT(EPOCH FROM (p.paid_at - o.order_date::timestamp)) / 3600) FROM orders o JOIN payments p ON p.order_id = o.id,
+with_clarification,31,Who was our best customer last month?,True,True,True,"WITH monthly_revenue AS (
+  SELECT o.customer_id,
+         SUM(o.total_amount) AS revenue
+  FROM orders o
+  WHERE o.status = 'delivered'
+    AND o.order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+    AND o.order_date < date_trunc('month', CURRENT_DATE)
+  GROUP BY o.customer_id
+)
+SELECT mr.customer_id AS best_customer_id
+FROM monthly_revenue mr
+ORDER BY mr.revenue DESC
+LIMIT 1;","SELECT customer_id FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY customer_id ORDER BY SUM(total_amount) DESC LIMIT 1",
+with_clarification,32,Who were our best customers last month?,True,True,True,"WITH last_month_orders AS (
+    SELECT customer_id
+    FROM orders
+    WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+      AND order_date < date_trunc('month', CURRENT_DATE)
+)
+SELECT customer_id
+FROM last_month_orders
+GROUP BY customer_id
+HAVING COUNT(*) >= 3
+ORDER BY customer_id;","SELECT customer_id FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY customer_id HAVING COUNT(*) >= 3",
+with_clarification,33,What are our top cities?,True,True,True,"WITH city_revenue AS (
+  SELECT c.city AS city,
+         SUM(o.total_amount) AS revenue
+  FROM customers c
+  JOIN orders o ON o.customer_id = c.id
+  WHERE o.status = 'delivered'
+  GROUP BY c.city
+)
+SELECT city
+FROM city_revenue
+ORDER BY revenue DESC
+LIMIT 5;",SELECT c.city FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.status = 'delivered' GROUP BY c.city ORDER BY SUM(o.total_amount) DESC LIMIT 5,
+with_clarification,34,What are our top cities?,True,True,True,"SELECT city AS city_name
+FROM customers
+GROUP BY city
+HAVING COUNT(*) >= 4
+ORDER BY COUNT(*) DESC;",SELECT city FROM customers GROUP BY city HAVING COUNT(*) >= 4,
+with_clarification,35,How many active customers do we have?,True,True,True,"SELECT COUNT(DISTINCT customer_id) AS active_customers
+FROM orders
+WHERE order_date >= CURRENT_DATE - INTERVAL '30 days'",SELECT COUNT(DISTINCT customer_id) FROM orders WHERE order_date >= CURRENT_DATE - 30,
+with_clarification,36,How many active customers do we have?,True,True,False,"WITH recent_delivered AS (
+    SELECT DISTINCT customer_id
+    FROM orders
+    WHERE status = 'delivered'
+      AND order_date >= CURRENT_DATE - INTERVAL '90 days'
+)
+SELECT COUNT(*) AS active_customers;
+",SELECT COUNT(DISTINCT customer_id) FROM orders WHERE status = 'delivered' AND order_date >= CURRENT_DATE - 90,
+with_clarification,37,Show me recent big orders.,True,True,True,SELECT id AS order_id FROM orders WHERE total_amount > 20000 AND order_date >= CURRENT_DATE - INTERVAL '30 days';,SELECT id FROM orders WHERE total_amount > 20000 AND order_date >= CURRENT_DATE - 30,
+with_clarification,38,How are sales doing?,True,True,True,"WITH last_month AS (
+  SELECT SUM(total_amount) AS revenue_last_month
+  FROM orders
+  WHERE status = 'delivered'
+    AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+    AND order_date < date_trunc('month', CURRENT_DATE)
+),
+prev_month AS (
+  SELECT SUM(total_amount) AS revenue_month_before_last
+  FROM orders
+  WHERE status = 'delivered'
+    AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '2 month'
+    AND order_date < date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+)
+SELECT
+  COALESCE(l.revenue_last_month, 0) AS revenue_last_month,
+  COALESCE(p.revenue_month_before_last, 0) AS revenue_month_before_last
+FROM last_month l
+CROSS JOIN prev_month p;","SELECT (SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)) AS last_month, (SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '2 months' AND order_date < date_trunc('month', CURRENT_DATE) - INTERVAL '1 month') AS month_before",
+with_clarification,39,Which of our customers are loyal?,True,True,True,"WITH recent_orders AS (
+    SELECT customer_id,
+           date_trunc('month', order_date)::date AS month_start
+    FROM orders
+    WHERE order_date >= (CURRENT_DATE - INTERVAL '12 months')
+)
+SELECT customer_id
+FROM recent_orders
+GROUP BY customer_id
+HAVING COUNT(DISTINCT month_start) >= 6;","SELECT customer_id FROM orders WHERE order_date >= CURRENT_DATE - INTERVAL '12 months' GROUP BY customer_id HAVING COUNT(DISTINCT date_trunc('month', order_date)) >= 6",
+with_clarification,40,Who are our most valuable customers?,True,True,True,"WITH revenue_per_customer AS (SELECT o.customer_id, SUM(o.total_amount) AS total_revenue FROM orders o WHERE o.status = 'delivered' GROUP BY o.customer_id) SELECT r.customer_id FROM revenue_per_customer r ORDER BY r.total_revenue DESC LIMIT 10;",SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id ORDER BY SUM(total_amount) DESC LIMIT 10,
+with_clarification,41,What's our average order size?,True,True,True,"SELECT AVG(total_amount) AS avg_order_size
+FROM orders
+WHERE status = 'delivered'
+  AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+  AND order_date < date_trunc('month', CURRENT_DATE);","SELECT AVG(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)",
+with_clarification,42,What's our average order size?,True,True,True,SELECT AVG(total_amount) AS average_order_size FROM orders;,SELECT AVG(total_amount) FROM orders,
+with_clarification,43,Which payment method performs best?,True,True,True,"WITH method_totals AS (
+    SELECT p.method AS payment_method,
+           SUM(p.amount) AS total_collected
+    FROM payments p
+    JOIN orders o ON p.order_id = o.id
+    WHERE o.status = 'delivered'
+    GROUP BY p.method
+)
+SELECT payment_method,
+       total_collected
+FROM method_totals
+ORDER BY total_collected DESC
+LIMIT 1;",SELECT method FROM payments GROUP BY method ORDER BY SUM(amount) DESC LIMIT 1,
+with_clarification,44,Which payment method performs best?,True,True,True,"WITH paid_orders AS (
+  SELECT p.method AS payment_method,
+         o.id AS order_id,
+         o.status
+  FROM payments p
+  JOIN orders o ON p.order_id = o.id
+),
+agg AS (
+  SELECT payment_method,
+         COUNT(DISTINCT order_id) AS total_paid_orders,
+         COUNT(DISTINCT CASE WHEN status = 'returned' THEN order_id END) AS returned_orders,
+         CASE WHEN COUNT(DISTINCT order_id) = 0 THEN 0
+              ELSE COUNT(DISTINCT CASE WHEN status = 'returned' THEN order_id END)::numeric / COUNT(DISTINCT order_id)
+         END AS return_share
+  FROM paid_orders
+  GROUP BY payment_method
+)
+SELECT payment_method,
+       total_paid_orders,
+       returned_orders,
+       return_share
+FROM agg
+ORDER BY return_share ASC
+LIMIT 1;",SELECT p.method FROM payments p JOIN orders o ON o.id = p.order_id GROUP BY p.method ORDER BY AVG(CASE WHEN o.status = 'returned' THEN 1.0 ELSE 0.0 END) ASC LIMIT 1,
+with_clarification,45,How many customers did we lose?,True,True,True,"WITH earlier AS (
+    SELECT DISTINCT customer_id
+    FROM orders
+    WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '4 month'
+      AND order_date < date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+),
+last_month AS (
+    SELECT DISTINCT customer_id
+    FROM orders
+    WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month'
+      AND order_date < date_trunc('month', CURRENT_DATE)
+)
+SELECT COUNT(*) AS lost_customers
+FROM earlier e
+LEFT JOIN last_month l ON e.customer_id = l.customer_id
+WHERE l.customer_id IS NULL;","SELECT COUNT(*) FROM (SELECT DISTINCT customer_id FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '4 months' AND order_date < date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' EXCEPT SELECT DISTINCT customer_id FROM orders WHERE order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '1 month' AND order_date < date_trunc('month', CURRENT_DATE)) t",
+with_clarification,46,What was our worst month?,True,True,True,"WITH monthly_rev AS (
+    SELECT date_trunc('month', order_date)::date AS month_start,
+           SUM(total_amount) AS revenue
+    FROM orders
+    WHERE status = 'delivered'
+      AND order_date >= (date_trunc('month', CURRENT_DATE) - INTERVAL '11 months')
+      AND order_date < date_trunc('month', CURRENT_DATE)
+    GROUP BY month_start
+)
+SELECT month_start
+FROM monthly_rev
+ORDER BY revenue ASC NULLS LAST
+LIMIT 1;","SELECT date_trunc('month', order_date)::date AS month FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('month', CURRENT_DATE) - INTERVAL '11 months' AND order_date < date_trunc('month', CURRENT_DATE) GROUP BY 1 ORDER BY SUM(total_amount) ASC LIMIT 1",
+with_clarification,47,How many new customers did we get recently?,True,True,True,SELECT COUNT(*) AS new_customers_count FROM customers WHERE signup_date >= CURRENT_DATE - INTERVAL '30 days',SELECT COUNT(*) FROM customers WHERE signup_date >= CURRENT_DATE - 30,
+with_clarification,48,Which customers spend the most?,True,True,True,"WITH delivered_orders AS (SELECT o.customer_id, o.total_amount FROM orders o WHERE o.status = 'delivered'), customer_stats AS (SELECT customer_id, COUNT(*) AS delivered_count, AVG(total_amount) AS avg_order_value FROM delivered_orders GROUP BY customer_id HAVING COUNT(*) >= 3) SELECT customer_id FROM customer_stats ORDER BY avg_order_value DESC LIMIT 5;",SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id HAVING COUNT(*) >= 3 ORDER BY AVG(total_amount) DESC LIMIT 5,
+with_clarification,49,How much did we make last quarter?,True,True,True,"SELECT SUM(o.total_amount) AS revenue_last_quarter
+FROM orders o
+WHERE o.status = 'delivered'
+  AND o.order_date >= (date_trunc('quarter', CURRENT_DATE) - INTERVAL '3 months')
+  AND o.order_date < date_trunc('quarter', CURRENT_DATE);","SELECT SUM(total_amount) FROM orders WHERE status = 'delivered' AND order_date >= date_trunc('quarter', CURRENT_DATE) - INTERVAL '3 months' AND order_date < date_trunc('quarter', CURRENT_DATE)",
+with_clarification,50,How many big spenders do we have?,True,True,True,"WITH customer_revenue AS (
+    SELECT o.customer_id,
+           SUM(o.total_amount) AS revenue
+    FROM orders o
+    WHERE o.status = 'delivered'
+    GROUP BY o.customer_id
+)
+SELECT COUNT(*) AS big_spenders_count
+FROM customer_revenue
+WHERE revenue > 50000;",SELECT COUNT(*) FROM (SELECT customer_id FROM orders WHERE status = 'delivered' GROUP BY customer_id HAVING SUM(total_amount) > 50000) t,
